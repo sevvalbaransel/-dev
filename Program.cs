@@ -1,72 +1,65 @@
-﻿using System;
+﻿
+using System;
 
-enum FuelType { Petrol, Diesel, Electric }
-
-class Vehicle
+interface IPayable
 {
-    public string Brand { get; set; }
-    public string Model { get; set; }
-    public int Year { get; set; }
-    public FuelType Fuel { get; set; }
+    decimal Amount { get; }
+    void Pay();
+}
 
-    public static int Count = 0;
+abstract class Payment : IPayable, IComparable<Payment>
+{
+    public decimal Amount { get; }
+    public static decimal TotalPaid { get; private set; } = 0;
 
-    public Vehicle(string brand, string model, int year, FuelType fuel)
+    public Payment(decimal amount)
     {
-        Brand = brand;
-        Model = model;
-        Year = year;
-        Fuel = fuel;
-        Count++;
+        Amount = amount;
     }
 
-    public virtual void StartEngine()
+    public abstract void Pay();
+
+    protected void AddToTotal()
     {
-        Console.WriteLine("The vehicle engine is starting...");
+        TotalPaid += Amount;
     }
 
-    public string Info()
+    public int CompareTo(Payment other)
     {
-        return $"{Brand} {Model} ({Year}, {Fuel})";
+        return Amount.CompareTo(other.Amount);
     }
 }
 
-class Car : Vehicle
+class CreditCard : Payment
 {
-    public Car(string brand, string model, int year, FuelType fuel)
-        : base(brand, model, year, fuel)
-    {
-    }
+    public CreditCard(decimal amount) : base(amount) { }
 
-    public override void StartEngine()
+    public override void Pay()
     {
-        Console.WriteLine("Car engine started.");
+        Console.WriteLine($"Credit Card Payment: {Amount} TL");
+        AddToTotal();
     }
 }
 
-class Truck : Vehicle
+class Cash : Payment
 {
-    public Truck(string brand, string model, int year, FuelType fuel)
-        : base(brand, model, year, fuel)
-    {
-    }
+    public Cash(decimal amount) : base(amount) { }
 
-    public override void StartEngine()
+    public override void Pay()
     {
-        Console.WriteLine("Truck engine started.");
+        Console.WriteLine($"Cash Payment: {Amount} TL");
+        AddToTotal();
     }
 }
 
-class Motorcycle : Vehicle
+class MobileWallet : Payment
 {
-    public Motorcycle(string brand, string model, int year, FuelType fuel)
-        : base(brand, model, year, fuel)
-    {
-    }
+    public MobileWallet(decimal amount) : base(amount) { }
 
-    public override void StartEngine()
+    public override void Pay()
     {
-        Console.WriteLine("Motorcycle engine started.");
+        Console.WriteLine($"Mobile Wallet Payment: {Amount} TL");
+        AddToTotal();
     }
 }
 
@@ -74,20 +67,26 @@ class Program
 {
     static void Main()
     {
-        Vehicle[] fleet =
+        Payment[] payments =
         {
-            new Car("Togg", "T10X", 2024, FuelType.Electric),
-            new Truck("Ford", "F-Max", 2022, FuelType.Diesel),
-            new Motorcycle("Yamaha", "R25", 2023, FuelType.Petrol)
+            new CreditCard(500),
+            new Cash(200),
+            new MobileWallet(350),
+            new CreditCard(150)
         };
 
-        foreach (Vehicle vehicle in fleet)
+        Array.Sort(payments);
+
+        Console.WriteLine("Payment List (Sorted):");
+        Console.WriteLine();
+
+        foreach (Payment p in payments)
         {
-            Console.WriteLine(vehicle.Info());
-            vehicle.StartEngine();
-            Console.WriteLine();
+            p.Pay();
         }
 
-        Console.WriteLine("Total vehicles: " + Vehicle.Count);
+        Console.WriteLine();
+        Console.WriteLine($"Total Paid: {Payment.TotalPaid} TL");
     }
 }
+
