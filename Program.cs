@@ -1,65 +1,48 @@
 ﻿
 using System;
+using System.Text;
+using System.Globalization;
+using System.Collections.Generic;
 
-interface IPayable
+class Loan : IComparable<Loan>
 {
-    decimal Amount { get; }
-    void Pay();
-}
+    public string Title { get; set; }
+    public string Member { get; set; }
+    public DateTime LoanDate { get; set; }
+    public DateTime DueDate { get; set; }
 
-abstract class Payment : IPayable, IComparable<Payment>
-{
-    public decimal Amount { get; }
-    public static decimal TotalPaid { get; private set; } = 0;
-
-    public Payment(decimal amount)
+    public Loan(string title, string member, DateTime loanDate)
     {
-        Amount = amount;
+        Title = title;
+        Member = member;
+        LoanDate = loanDate;
+        DueDate = LoanDate.AddDays(14);
     }
 
-    public abstract void Pay();
-
-    protected void AddToTotal()
+    
+    public int CompareTo(Loan other)
     {
-        TotalPaid += Amount;
+        return DueDate.CompareTo(other.DueDate);
     }
 
-    public int CompareTo(Payment other)
+    public string CreateReceipt(DateTime returnDate)
     {
-        return Amount.CompareTo(other.Amount);
-    }
-}
+        int lateDays = Math.Max(0, (returnDate - DueDate).Days);
+        decimal lateFee = lateDays * 5;
 
-class CreditCard : Payment
-{
-    public CreditCard(decimal amount) : base(amount) { }
+        StringBuilder receipt = new StringBuilder();
 
-    public override void Pay()
-    {
-        Console.WriteLine($"Credit Card Payment: {Amount} TL");
-        AddToTotal();
-    }
-}
+        receipt.AppendLine("===== LIBRARY LOAN RECEIPT =====");
+        receipt.AppendLine($"Member: {Member}");
+        receipt.AppendLine($"Book: {Title}");
+        receipt.AppendLine($"Loan Date: {LoanDate:dd.MM.yyyy}");
+        receipt.AppendLine($"Due Date: {DueDate:dd.MM.yyyy}");
+        receipt.AppendLine($"Return Date: {returnDate:dd.MM.yyyy}");
+        receipt.AppendLine($"Late Days: {lateDays}");
+        receipt.AppendLine($"Late Fee: {lateFee} TL");
+        receipt.AppendLine("===============================");
 
-class Cash : Payment
-{
-    public Cash(decimal amount) : base(amount) { }
-
-    public override void Pay()
-    {
-        Console.WriteLine($"Cash Payment: {Amount} TL");
-        AddToTotal();
-    }
-}
-
-class MobileWallet : Payment
-{
-    public MobileWallet(decimal amount) : base(amount) { }
-
-    public override void Pay()
-    {
-        Console.WriteLine($"Mobile Wallet Payment: {Amount} TL");
-        AddToTotal();
+        return receipt.ToString();
     }
 }
 
@@ -67,26 +50,76 @@ class Program
 {
     static void Main()
     {
-        Payment[] payments =
+        Console.WriteLine("===== LIBRARY LOANS =====");
+
+        
+        Console.Write("Enter member name: ");
+        string member = Console.ReadLine().Trim();
+
+        Console.Write("Enter book title: ");
+        string title = Console.ReadLine().Trim();
+
+        
+        Console.Write("Enter book code: ");
+        string bookCode = Console.ReadLine().Trim();
+
+        string[] parts = bookCode.Split('-');
+
+        if (!bookCode.StartsWith("LIB-") || parts.Length != 3)
         {
-            new CreditCard(500),
-            new Cash(200),
-            new MobileWallet(350),
-            new CreditCard(150)
-        };
-
-        Array.Sort(payments);
-
-        Console.WriteLine("Payment List (Sorted):");
-        Console.WriteLine();
-
-        foreach (Payment p in payments)
-        {
-            p.Pay();
+            Console.WriteLine("Invalid book code!");
+            return;
         }
 
+        Console.WriteLine("Book code is valid.");
+
+        
+        Console.Write("Enter loan date (dd.MM.yyyy): ");
+        string loanInput = Console.ReadLine();
+
+        if (!DateTime.TryParseExact(
+            loanInput,
+            "dd.MM.yyyy",
+            CultureInfo.InvariantCulture,
+            DateTimeStyles.None,
+            out DateTime loanDate))
+        {
+            Console.WriteLine("Invalid loan date!");
+            return;
+        }
+
+        
+        Loan loan = new Loan(title, member, loanDate);
+
+       
+        Console.Write("Enter return date (dd.MM.yyyy): ");
+        string returnInput = Console.ReadLine();
+
+        if (!DateTime.TryParseExact(
+            returnInput,
+            "dd.MM.yyyy",
+            CultureInfo.InvariantCulture,
+            DateTimeStyles.None,
+            out DateTime returnDate))
+        {
+            Console.WriteLine("Invalid return date!");
+            return;
+        }
+
+        
         Console.WriteLine();
-        Console.WriteLine($"Total Paid: {Payment.TotalPaid} TL");
+        Console.WriteLine(loan.CreateReceipt(returnDate));
+
+        
+        List<Loan> loans = new List<Loan>();
+
+        loans.Add(loan);
+        loans.Sort();
+
+        Console.WriteLine("Loans sorted by due date:");
+        foreach (Loan item in loans)
+        {
+            Console.WriteLine($"{item.Title} - {item.DueDate:dd.MM.yyyy}");
+        }
     }
 }
-
