@@ -1,48 +1,73 @@
 ﻿
 using System;
-using System.Text;
-using System.Globalization;
 using System.Collections.Generic;
 
-class Loan : IComparable<Loan>
+class InsufficientBalanceException : Exception
 {
-    public string Title { get; set; }
-    public string Member { get; set; }
-    public DateTime LoanDate { get; set; }
-    public DateTime DueDate { get; set; }
-
-    public Loan(string title, string member, DateTime loanDate)
+    public InsufficientBalanceException(string message) : base(message)
     {
-        Title = title;
-        Member = member;
-        LoanDate = loanDate;
-        DueDate = LoanDate.AddDays(14);
+    }
+}
+
+class Account
+{
+    public string Owner { get; set; }
+    public decimal Balance { get; private set; }
+    public DateTime OpenedOn { get; set; }
+
+    public List<string> Transactions = new List<string>();
+
+    public Account(string owner, decimal balance)
+    {
+        Owner = owner;
+        Balance = balance;
+        OpenedOn = DateTime.Now;
     }
 
-    
-    public int CompareTo(Loan other)
+    public void Deposit(decimal amount)
     {
-        return DueDate.CompareTo(other.DueDate);
+        if (amount <= 0)
+            throw new ArgumentOutOfRangeException("Amount must be positive.");
+
+        Balance += amount;
+
+        Transactions.Add($"{DateTime.Now:dd.MM.yyyy HH:mm} - Deposit: +{amount}");
     }
 
-    public string CreateReceipt(DateTime returnDate)
+    public void Withdraw(decimal amount)
     {
-        int lateDays = Math.Max(0, (returnDate - DueDate).Days);
-        decimal lateFee = lateDays * 5;
+        if (amount <= 0)
+            throw new ArgumentOutOfRangeException("Amount must be positive.");
 
-        StringBuilder receipt = new StringBuilder();
+        if (amount > Balance)
+            throw new InsufficientBalanceException("Insufficient balance!");
 
-        receipt.AppendLine("===== LIBRARY LOAN RECEIPT =====");
-        receipt.AppendLine($"Member: {Member}");
-        receipt.AppendLine($"Book: {Title}");
-        receipt.AppendLine($"Loan Date: {LoanDate:dd.MM.yyyy}");
-        receipt.AppendLine($"Due Date: {DueDate:dd.MM.yyyy}");
-        receipt.AppendLine($"Return Date: {returnDate:dd.MM.yyyy}");
-        receipt.AppendLine($"Late Days: {lateDays}");
-        receipt.AppendLine($"Late Fee: {lateFee} TL");
-        receipt.AppendLine("===============================");
+        Balance -= amount;
 
-        return receipt.ToString();
+        Transactions.Add($"{DateTime.Now:dd.MM.yyyy HH:mm} - Withdraw: -{amount}");
+    }
+
+    public void Statement()
+    {
+        Console.WriteLine("\n--- Account Statement ---");
+
+        foreach (string transaction in Transactions)
+        {
+            Console.WriteLine(transaction);
+        }
+
+        if (Transactions.Count == 0)
+            Console.WriteLine("No transactions yet.");
+    }
+
+    public void ShowAccountInfo()
+    {
+        TimeSpan duration = DateTime.Now - OpenedOn;
+
+        Console.WriteLine("\nOwner: " + Owner);
+        Console.WriteLine("Balance: " + Balance);
+        Console.WriteLine("Opened On: " + OpenedOn.ToString("dd.MM.yyyy HH:mm"));
+        Console.WriteLine("Days Open: " + duration.Days);
     }
 }
 
@@ -50,76 +75,74 @@ class Program
 {
     static void Main()
     {
-        Console.WriteLine("===== LIBRARY LOANS =====");
+        Console.Write("Enter account owner: ");
+        string owner = Console.ReadLine() ?? "Unknown";
 
-        
-        Console.Write("Enter member name: ");
-        string member = Console.ReadLine().Trim();
+        Account account = new Account(owner, 1000);
 
-        Console.Write("Enter book title: ");
-        string title = Console.ReadLine().Trim();
+        bool running = true;
 
-        
-        Console.Write("Enter book code: ");
-        string bookCode = Console.ReadLine().Trim();
-
-        string[] parts = bookCode.Split('-');
-
-        if (!bookCode.StartsWith("LIB-") || parts.Length != 3)
+        while (running)
         {
-            Console.WriteLine("Invalid book code!");
-            return;
-        }
+            try
+            {
+                Console.WriteLine("\n--- BANK MENU ---");
+                Console.WriteLine("1. Deposit");
+                Console.WriteLine("2. Withdraw");
+                Console.WriteLine("3. Statement");
+                Console.WriteLine("0. Exit");
+                Console.Write("Choose: ");
 
-        Console.WriteLine("Book code is valid.");
+                string choice = Console.ReadLine();
 
-        
-        Console.Write("Enter loan date (dd.MM.yyyy): ");
-        string loanInput = Console.ReadLine();
+                switch (choice)
+                {
+                    case "1":
+                        Console.Write("Enter amount: ");
+                        decimal deposit = decimal.Parse(Console.ReadLine()!);
+                        account.Deposit(deposit);
+                        Console.WriteLine("Deposit successful!");
+                        break;
 
-        if (!DateTime.TryParseExact(
-            loanInput,
-            "dd.MM.yyyy",
-            CultureInfo.InvariantCulture,
-            DateTimeStyles.None,
-            out DateTime loanDate))
-        {
-            Console.WriteLine("Invalid loan date!");
-            return;
-        }
+                    case "2":
+                        Console.Write("Enter amount: ");
+                        decimal withdraw = decimal.Parse(Console.ReadLine()!);
+                        account.Withdraw(withdraw);
+                        Console.WriteLine("Withdrawal successful!");
+                        break;
 
-        
-        Loan loan = new Loan(title, member, loanDate);
+                    case "3":
+                        account.Statement();
+                        account.ShowAccountInfo();
+                        break;
 
-       
-        Console.Write("Enter return date (dd.MM.yyyy): ");
-        string returnInput = Console.ReadLine();
+                    case "0":
+                        running = false;
+                        Console.WriteLine("Goodbye!");
+                        break;
 
-        if (!DateTime.TryParseExact(
-            returnInput,
-            "dd.MM.yyyy",
-            CultureInfo.InvariantCulture,
-            DateTimeStyles.None,
-            out DateTime returnDate))
-        {
-            Console.WriteLine("Invalid return date!");
-            return;
-        }
-
-        
-        Console.WriteLine();
-        Console.WriteLine(loan.CreateReceipt(returnDate));
-
-        
-        List<Loan> loans = new List<Loan>();
-
-        loans.Add(loan);
-        loans.Sort();
-
-        Console.WriteLine("Loans sorted by due date:");
-        foreach (Loan item in loans)
-        {
-            Console.WriteLine($"{item.Title} - {item.DueDate:dd.MM.yyyy}");
+                    default:
+                        Console.WriteLine("Invalid menu choice!");
+                        break;
+                }
+            }
+            catch (FormatException)
+            {
+                Console.WriteLine("Please enter a valid number!");
+            }
+            catch (ArgumentOutOfRangeException ex)
+            {
+                Console.WriteLine(ex.Message);
+            }
+            catch (InsufficientBalanceException ex)
+            {
+                Console.WriteLine(ex.Message);
+            }
+            finally
+            {
+                Console.WriteLine("Transaction finished.");
+            }
         }
     }
 }
+
